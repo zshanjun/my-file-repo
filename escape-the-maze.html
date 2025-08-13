@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escape the Maze</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+            text-align: center;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .timer, .moves, .best-path {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .timer {
+            color: #e74c3c;
+        }
+
+        .moves {
+            color: #3498db;
+        }
+
+        .best-path {
+            color: #27ae60;
+        }
+
+        .maze-container {
+            display: inline-block;
+            border: 3px solid #333;
+            border-radius: 10px;
+            margin: 20px 0;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .maze {
+            display: grid;
+            gap: 1px;
+            background: #333;
+            padding: 1px;
+        }
+
+        .cell {
+            width: 20px;
+            height: 20px;
+            position: relative;
+        }
+
+        .wall {
+            background: #2c3e50;
+        }
+
+        .path {
+            background: #ecf0f1;
+        }
+
+        .start {
+            background: #2ecc71;
+            position: relative;
+        }
+
+        .start::after {
+            content: "🏠";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 14px;
+        }
+
+        .finish {
+            background: #e74c3c;
+            position: relative;
+        }
+
+        .finish::after {
+            content: "🎯";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 14px;
+        }
+
+        .player {
+            background: #f39c12;
+            position: relative;
+            animation: pulse 1s infinite;
+        }
+
+        .player::after {
+            content: "👤";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 14px;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .shortest-path {
+            background: rgba(52, 152, 219, 0.3) !important;
+        }
+
+        .controls {
+            margin: 20px 0;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #3498db, #2980b9);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            margin: 5px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .instructions {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .instructions h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .instructions p {
+            color: #666;
+            line-height: 1.5;
+            margin-bottom: 5px;
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .game-over-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .game-over h2 {
+            color: #27ae60;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .stats {
+            margin: 20px 0;
+        }
+
+        .stat {
+            display: inline-block;
+            margin: 0 15px;
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🚪 Escape the Maze</h1>
+        
+        <div class="game-info">
+            <div class="timer">⏰ Time: <span id="time">0</span>s</div>
+            <div class="moves">👣 Moves: <span id="moves">0</span></div>
+            <div class="best-path">🎯 Shortest: <span id="shortest">-</span></div>
+        </div>
+
+        <div class="maze-container">
+            <div id="maze" class="maze"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="newGame()">🔄 New Game</button>
+            <button class="btn" onclick="showShortestPath()">💡 Show Hint</button>
+        </div>
+
+        <div class="instructions">
+            <h3>🎮 How to Play:</h3>
+            <p>• Use arrow keys (↑↓←→) to move your character</p>
+            <p>• Navigate from the green start (🏠) to the red finish (🎯)</p>
+            <p>• Try to complete in the shortest path possible for bonus points!</p>
+            <p>• Click "Show Hint" to see the optimal route</p>
+        </div>
+    </div>
+
+    <div id="gameOver" class="game-over">
+        <div class="game-over-content">
+            <h2>🎉 Congratulations!</h2>
+            <div class="stats">
+                <div class="stat">
+                    <strong>Time:</strong> <span id="finalTime"></span>s
+                </div>
+                <div class="stat">
+                    <strong>Moves:</strong> <span id="finalMoves"></span>
+                </div>
+                <div class="stat">
+                    <strong>Efficiency:</strong> <span id="efficiency"></span>%
+                </div>
+            </div>
+            <button class="btn" onclick="newGame()">🔄 Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        class MazeGame {
+            constructor() {
+                this.size = 25;
+                this.maze = [];
+                this.playerPos = { x: 1, y: 1 };
+                this.finishPos = { x: this.size - 2, y: this.size - 2 };
+                this.startTime = null;
+                this.gameTime = 0;
+                this.moves = 0;
+                this.shortestPath = [];
+                this.gameActive = false;
+                this.timer = null;
+                this.hintShown = false;
+                
+                this.initGame();
+                this.bindEvents();
+            }
+
+            initGame() {
+                this.generateMaze();
+                this.findShortestPath();
+                this.renderMaze();
+                this.updateUI();
+                this.startTimer();
+                this.gameActive = true;
+                this.hintShown = false;
+            }
+
+            generateMaze() {
+                // Initialize maze with all walls
+                this.maze = Array(this.size).fill().map(() => Array(this.size).fill(1));
+                
+                // Recursive backtracking algorithm
+                const stack = [];
+                const start = { x: 1, y: 1 };
+                this.maze[start.y][start.x] = 0;
+                stack.push(start);
+                
+                const directions = [
+                    { x: 0, y: -2 }, { x: 2, y: 0 }, { x: 0, y: 2 }, { x: -2, y: 0 }
+                ];
+                
+                while (stack.length > 0) {
+                    const current = stack[stack.length - 1];
+                    const neighbors = [];
+                    
+                    directions.forEach(dir => {
+                        const nx = current.x + dir.x;
+                        const ny = current.y + dir.y;
+                        
+                        if (nx > 0 && nx < this.size - 1 && ny > 0 && ny < this.size - 1 && this.maze[ny][nx] === 1) {
+                            neighbors.push({ x: nx, y: ny, dir });
+                        }
+                    });
+                    
+                    if (neighbors.length > 0) {
+                        const next = neighbors[Math.floor(Math.random() * neighbors.length)];
+                        this.maze[next.y][next.x] = 0;
+                        this.maze[current.y + next.dir.y / 2][current.x + next.dir.x / 2] = 0;
+                        stack.push({ x: next.x, y: next.y });
+                    } else {
+                        stack.pop();
+                    }
+                }
+                
+                // Ensure start and finish are paths
+                this.maze[1][1] = 0;
+                this.maze[this.size - 2][this.size - 2] = 0;
+            }
+
+            findShortestPath() {
+                const queue = [{ x: 1, y: 1, path: [{ x: 1, y: 1 }] }];
+                const visited = new Set();
+                visited.add('1,1');
+                
+                const directions = [
+                    { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }
+                ];
+                
+                while (queue.length > 0) {
+                    const current = queue.shift();
+                    
+                    if (current.x === this.finishPos.x && current.y === this.finishPos.y) {
+                        this.shortestPath = current.path;
+                        return;
+                    }
+                    
+                    directions.forEach(dir => {
+                        const nx = current.x + dir.x;
+                        const ny = current.y + dir.y;
+                        const key = `${nx},${ny}`;
+                        
+                        if (nx >= 0 && nx < this.size && ny >= 0 && ny < this.size && 
+                            this.maze[ny][nx] === 0 && !visited.has(key)) {
+                            visited.add(key);
+                            queue.push({
+                                x: nx,
+                                y: ny,
+                                path: [...current.path, { x: nx, y: ny }]
+                            });
+                        }
+                    });
+                }
+            }
+
+            renderMaze() {
+                const mazeElement = document.getElementById('maze');
+                mazeElement.style.gridTemplateColumns = `repeat(${this.size}, 20px)`;
+                mazeElement.innerHTML = '';
+                
+                for (let y = 0; y < this.size; y++) {
+                    for (let x = 0; x < this.size; x++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        
+                        if (this.maze[y][x] === 1) {
+                            cell.classList.add('wall');
+                        } else {
+                            cell.classList.add('path');
+                            
+                            if (x === 1 && y === 1) {
+                                cell.classList.add('start');
+                            } else if (x === this.finishPos.x && y === this.finishPos.y) {
+                                cell.classList.add('finish');
+                            }
+                            
+                            if (x === this.playerPos.x && y === this.playerPos.y) {
+                                cell.classList.add('player');
+                            }
+                        }
+                        
+                        mazeElement.appendChild(cell);
+                    }
+                }
+            }
+
+            movePlayer(dx, dy) {
+                if (!this.gameActive) return;
+                
+                const newX = this.playerPos.x + dx;
+                const newY = this.playerPos.y + dy;
+                
+                if (newX >= 0 && newX < this.size && newY >= 0 && newY < this.size && 
+                    this.maze[newY][newX] === 0) {
+                    this.playerPos.x = newX;
+                    this.playerPos.y = newY;
+                    this.moves++;
+                    
+                    this.renderMaze();
+                    this.updateUI();
+                    
+                    if (newX === this.finishPos.x && newY === this.finishPos.y) {
+                        this.endGame();
+                    }
+                }
+            }
+
+            showShortestPath() {
+                if (!this.hintShown && this.shortestPath.length > 0) {
+                    const cells = document.querySelectorAll('.cell');
+                    this.shortestPath.forEach(pos => {
+                        const index = pos.y * this.size + pos.x;
+                        if (cells[index] && !cells[index].classList.contains('player')) {
+                            cells[index].classList.add('shortest-path');
+                        }
+                    });
+                    this.hintShown = true;
+                    
+                    // Remove hint after 3 seconds
+                    setTimeout(() => {
+                        cells.forEach(cell => cell.classList.remove('shortest-path'));
+                        this.hintShown = false;
+                    }, 3000);
+                }
+            }
+
+            startTimer() {
+                this.startTime = Date.now();
+                this.timer = setInterval(() => {
+                    if (this.gameActive) {
+                        this.gameTime = Math.floor((Date.now() - this.startTime) / 1000);
+                        document.getElementById('time').textContent = this.gameTime;
+                    }
+                }, 1000);
+            }
+
+            stopTimer() {
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+            }
+
+            updateUI() {
+                document.getElementById('moves').textContent = this.moves;
+                document.getElementById('shortest').textContent = this.shortestPath.length - 1;
+            }
+
+            endGame() {
+                this.gameActive = false;
+                this.stopTimer();
+                
+                const efficiency = Math.round(((this.shortestPath.length - 1) / this.moves) * 100);
+                
+                document.getElementById('finalTime').textContent = this.gameTime;
+                document.getElementById('finalMoves').textContent = this.moves;
+                document.getElementById('efficiency').textContent = efficiency;
+                document.getElementById('gameOver').style.display = 'flex';
+            }
+
+            bindEvents() {
+                document.addEventListener('keydown', (e) => {
+                    switch (e.key) {
+                        case 'ArrowUp':
+                            e.preventDefault();
+                            this.movePlayer(0, -1);
+                            break;
+                        case 'ArrowDown':
+                            e.preventDefault();
+                            this.movePlayer(0, 1);
+                            break;
+                        case 'ArrowLeft':
+                            e.preventDefault();
+                            this.movePlayer(-1, 0);
+                            break;
+                        case 'ArrowRight':
+                            e.preventDefault();
+                            this.movePlayer(1, 0);
+                            break;
+                    }
+                });
+            }
+
+            reset() {
+                this.stopTimer();
+                this.playerPos = { x: 1, y: 1 };
+                this.moves = 0;
+                this.gameTime = 0;
+                this.hintShown = false;
+                document.getElementById('gameOver').style.display = 'none';
+                this.initGame();
+            }
+        }
+
+        let game = new MazeGame();
+
+        function newGame() {
+            game.reset();
+        }
+
+        function showShortestPath() {
+            game.showShortestPath();
+        }
+
+        // Prevent scrolling with arrow keys
+        window.addEventListener('keydown', function(e) {
+            if(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                e.preventDefault();
+            }
+        }, false);
+    </script>
+</body>
+</html>
